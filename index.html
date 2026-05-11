@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulateur d'Alchimie — D&D 3.5</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --parchment: #f4e4c1;
+  --parchment-dark: #e8d5a8;
+  --ink: #3e2723;
+  --ink-light: #5d4037;
+  --accent: #5d2e8e;
+  --accent-light: #8e44ad;
+  --gold: #c9a23a;
+  --gold-dark: #a17e2a;
+  --green: #2e6b3d;
+  --shadow: rgba(62,39,35,0.15);
+  --border: #8d6e63;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Crimson Text', Georgia, serif;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--parchment);
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 50px, rgba(139,109,78,0.03) 50px, rgba(139,109,78,0.03) 51px),
+    repeating-linear-gradient(90deg, transparent, transparent 50px, rgba(139,109,78,0.03) 50px, rgba(139,109,78,0.03) 51px);
+  min-height: 100vh;
+  padding-bottom: 90px;
+}
+header {
+  text-align: center;
+  padding: 1.5rem 1rem 1rem;
+  border-bottom: 3px double var(--border);
+  margin-bottom: 1.5rem;
+}
+header h1 {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 2rem;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+}
+header h1::before { content: "\2697 "; }
+header h1::after { content: " \2697"; }
+header .subtitle { font-size: 1rem; color: var(--ink-light); margin-top: 0.25rem; }
+#wizard { max-width: 760px; margin: 0 auto; padding: 0 1rem; }
+#step-indicators { display: flex; justify-content: center; gap: 0.4rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.step-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--parchment-dark); border: 2px solid var(--border); transition: all 0.3s; }
+.step-dot.active { background: var(--gold); border-color: var(--gold-dark); transform: scale(1.3); }
+.step-dot.done { background: var(--accent); border-color: var(--accent); }
+.step { display: none; }
+.step.visible { display: block; }
+.step-card { background: rgba(255,255,255,0.35); border: 2px solid var(--border); border-radius: 8px; padding: 1.5rem; box-shadow: 0 2px 8px var(--shadow); }
+.step-title { font-family: 'Cinzel', Georgia, serif; font-size: 1.3rem; color: var(--accent); margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+.step-title::before { content: "\269C "; font-size: 0.9em; }
+.field-group { margin-bottom: 1.1rem; }
+.field-group label, .field-group .label { display: block; font-weight: 600; margin-bottom: 0.3rem; color: var(--ink); }
+.field-group .hint { font-size: 0.85rem; color: var(--ink-light); font-style: italic; margin-bottom: 0.3rem; }
+.radio-group, .checkbox-group { display: flex; flex-direction: column; gap: 0.4rem; }
+.radio-group label, .checkbox-group label { font-weight: 400; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; }
+input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; cursor: pointer; }
+input[type="number"], input[type="text"], select, textarea { font-family: inherit; font-size: 1rem; padding: 0.4rem 0.6rem; border: 1.5px solid var(--border); border-radius: 4px; background: rgba(255,255,255,0.6); color: var(--ink); width: 100%; max-width: 300px; }
+input[type="number"] { max-width: 140px; }
+select { max-width: 480px; }
+textarea { max-width: 100%; min-height: 60px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.inline-fields { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-start; }
+.inline-fields .field-group { flex: 1; min-width: 140px; }
+.note { background: rgba(201,162,58,0.15); border-left: 3px solid var(--gold); padding: 0.5rem 0.8rem; font-size: 0.9rem; margin-top: 0.5rem; border-radius: 0 4px 4px 0; }
+.note.warning { background: rgba(139,0,0,0.1); border-left-color: #8b0000; }
+.note.improv { background: rgba(46,107,61,0.12); border-left-color: var(--green); }
+.conditional { display: none; margin-top: 0.6rem; padding-left: 1.5rem; border-left: 2px solid var(--gold); }
+.conditional.visible { display: block; }
+#nav-buttons { display: flex; justify-content: space-between; margin-top: 1.5rem; gap: 1rem; }
+.btn { font-family: 'Cinzel', Georgia, serif; font-size: 1rem; padding: 0.6rem 1.5rem; border: 2px solid var(--border); border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+.btn-prev { background: var(--parchment-dark); color: var(--ink); }
+.btn-prev:hover { background: var(--border); color: #fff; }
+.btn-next { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-next:hover { background: var(--accent-light); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+#bottom-preview { position: fixed; bottom: 0; left: 0; right: 0; background: var(--ink); color: var(--parchment); padding: 0.6rem 1rem; display: flex; justify-content: center; gap: 2rem; font-size: 0.95rem; z-index: 100; border-top: 2px solid var(--gold); flex-wrap: wrap; }
+#bottom-preview strong { color: var(--gold); font-size: 1.05rem; }
+#bottom-preview .pv-block { display: flex; flex-direction: column; align-items: center; min-width: 80px; }
+#bottom-preview .pv-label { font-size: 0.78rem; opacity: 0.8; text-transform: uppercase; letter-spacing: 0.04em; }
+/* Mode/Branch cards */
+.mode-cards { display: flex; gap: 1.2rem; justify-content: center; flex-wrap: wrap; }
+.mode-card {
+  flex: 1; min-width: 220px; max-width: 320px;
+  border: 3px solid var(--border); border-radius: 12px;
+  padding: 1.3rem 1.1rem; text-align: center;
+  cursor: pointer; transition: all 0.25s;
+  background: rgba(255,255,255,0.35);
+}
+.mode-card:hover { border-color: var(--gold); background: rgba(201,162,58,0.12); transform: translateY(-2px); box-shadow: 0 4px 12px var(--shadow); }
+.mode-card.selected { border-color: var(--accent); background: rgba(93,46,142,0.08); }
+.mode-card.disabled { opacity: 0.45; cursor: not-allowed; }
+.mode-card.disabled:hover { border-color: var(--border); background: rgba(255,255,255,0.35); transform: none; box-shadow: none; }
+.mode-card .mode-icon { font-size: 2.4rem; margin-bottom: 0.5rem; }
+.mode-card .mode-title { font-family: 'Cinzel', Georgia, serif; font-size: 1.15rem; color: var(--accent); margin-bottom: 0.4rem; }
+.mode-card .mode-desc { font-size: 0.9rem; color: var(--ink-light); line-height: 1.4; }
+.mode-card .mode-tags { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.3rem; justify-content: center; }
+.mode-card .mode-tag { font-size: 0.76rem; padding: 0.15rem 0.5rem; border-radius: 10px; background: var(--parchment-dark); border: 1px solid var(--border); }
+/* Catalogue */
+.cat-filter { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.8rem; }
+.cat-pill { display: inline-block; padding: 0.3rem 0.7rem; border: 2px solid var(--border); border-radius: 20px; cursor: pointer; font-size: 0.85rem; background: rgba(255,255,255,0.3); transition: all 0.2s; }
+.cat-pill:hover { border-color: var(--gold); background: rgba(201,162,58,0.15); }
+.cat-pill.active { border-color: var(--accent); background: rgba(93,46,142,0.1); font-weight: 600; }
+.catalog-search { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+.catalog-search input { flex: 1; max-width: none; font-size: 0.95rem; }
+.catalog-search .count { font-size: 0.85rem; color: var(--ink-light); white-space: nowrap; }
+.catalog-list { max-height: 480px; overflow-y: auto; border: 1.5px solid var(--border); border-radius: 6px; padding: 0.5rem; background: rgba(255,255,255,0.15); }
+.catalog-empty { padding: 1.5rem; text-align: center; color: var(--ink-light); font-style: italic; }
+/* Inline warning (injected into active step-card) */
+.inline-warning {
+  margin: 0 0 1.1rem;
+  padding: 0.85rem 1rem;
+  background: rgba(139,0,0,0.12);
+  border: 2px solid #8b0000;
+  border-radius: 6px;
+  color: #5a0000;
+  font-weight: 600;
+  line-height: 1.45;
+  font-size: 0.95rem;
+  box-shadow: 0 2px 8px rgba(139,0,0,0.15);
+  animation: warn-pop 0.3s ease-out;
+}
+.inline-warning.warn {
+  background: rgba(201,162,58,0.2);
+  border-color: var(--gold-dark);
+  color: #6b4f0a;
+  box-shadow: 0 2px 8px rgba(201,162,58,0.2);
+}
+.inline-warning .wb-icon { display: inline-block; margin-right: 0.4rem; font-size: 1.2em; }
+.inline-warning .wb-fix { display: block; font-weight: 400; font-size: 0.88rem; margin-top: 0.35rem; font-style: italic; }
+@keyframes warn-pop {
+  from { transform: translateY(-4px); opacity: 0.4; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+.catalog-item .ci-lite-tag { display: inline-block; background: rgba(46,107,61,0.15); color: var(--green); border: 1px solid var(--green); border-radius: 3px; padding: 0.05rem 0.4rem; font-size: 0.75rem; margin-left: 0.3rem; font-style: italic; }
+.catalog-item { padding: 0.6rem 0.7rem; border-bottom: 1px solid rgba(141,110,99,0.3); cursor: pointer; transition: background 0.15s; border-radius: 4px; }
+.catalog-item:last-child { border-bottom: none; }
+.catalog-item:hover { background: rgba(201,162,58,0.18); }
+.catalog-item.selected { background: rgba(93,46,142,0.15); border-left: 3px solid var(--accent); padding-left: calc(0.7rem - 3px); }
+.catalog-item.disabled { opacity: 0.45; cursor: not-allowed; }
+.catalog-item.disabled:hover { background: transparent; }
+.catalog-item .ci-name { font-weight: 600; color: var(--ink); }
+.catalog-item .ci-meta { font-size: 0.82rem; color: var(--ink-light); margin-top: 0.15rem; }
+.catalog-item .ci-effect { font-size: 0.88rem; color: var(--ink-light); margin-top: 0.25rem; font-style: italic; }
+.catalog-item .ci-tag { display: inline-block; background: var(--parchment-dark); color: var(--ink); border-radius: 3px; padding: 0.05rem 0.4rem; font-size: 0.75rem; margin-right: 0.3rem; border: 1px solid var(--border); }
+/* Summary */
+.summary-card { border: 3px double var(--ink); border-radius: 8px; overflow: hidden; background: rgba(255,255,255,0.4); }
+.summary-header { background: var(--accent); color: #fff; padding: 0.8rem 1rem; font-family: 'Cinzel', Georgia, serif; font-size: 1.15rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.summary-header .sm-tag { background: var(--gold); color: var(--ink); padding: 0.2rem 0.7rem; border-radius: 4px; font-weight: 700; font-size: 0.95rem; }
+.summary-body { padding: 1rem; }
+.summary-row { display: flex; justify-content: space-between; padding: 0.35rem 0; border-bottom: 1px dotted var(--border); gap: 1rem; }
+.summary-row:last-child { border-bottom: none; }
+.summary-row .label { font-weight: 600; }
+.summary-row .value { text-align: right; }
+.summary-section { font-family: 'Cinzel', Georgia, serif; font-size: 1rem; color: var(--accent); margin-top: 0.9rem; margin-bottom: 0.3rem; padding-bottom: 0.2rem; border-bottom: 1px solid var(--accent); }
+.summary-actions { display: flex; gap: 0.8rem; margin-top: 1.2rem; flex-wrap: wrap; }
+.btn-action { font-family: 'Cinzel', Georgia, serif; font-size: 0.9rem; padding: 0.5rem 1.2rem; border: 2px solid var(--border); border-radius: 6px; cursor: pointer; background: var(--parchment-dark); color: var(--ink); transition: all 0.2s; }
+.btn-action:hover { background: var(--gold); color: var(--ink); border-color: var(--gold-dark); }
+.btn-action.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-action.primary:hover { background: var(--accent-light); }
+.verdict { padding: 0.7rem 1rem; border-radius: 6px; font-weight: 600; margin: 0.5rem 0; }
+.verdict.ok { background: rgba(46,107,61,0.15); border-left: 4px solid var(--green); color: #1f4a2a; }
+.verdict.risky { background: rgba(201,162,58,0.2); border-left: 4px solid var(--gold-dark); color: #6b4f0a; }
+.verdict.bad { background: rgba(139,0,0,0.12); border-left: 4px solid #8b0000; color: #5a0000; }
+.detail-line { font-size: 0.88rem; color: var(--ink-light); margin: 0.2rem 0; padding-left: 0.5rem; border-left: 2px solid rgba(141,110,99,0.4); }
+.preset-meta { font-size: 0.88rem; color: var(--ink-light); margin-bottom: 0.8rem; padding: 0.5rem 0.8rem; background: rgba(201,162,58,0.1); border-left: 3px solid var(--gold); border-radius: 0 4px 4px 0; }
+.contenants-info { margin-top: 0.8rem; padding: 0.7rem; background: rgba(93,46,142,0.06); border: 1px solid var(--accent); border-radius: 4px; font-size: 0.9rem; }
+.contenants-info b { color: var(--accent); }
+@media print {
+  body { background: #fff; padding: 0; }
+  header, #step-indicators, #nav-buttons, #bottom-preview, .summary-actions, .step:not(.visible) { display: none !important; }
+  .step-card { box-shadow: none; border: none; padding: 0; }
+  .summary-card { border: 2px solid #000; }
+}
+@media (max-width: 600px) {
+  header h1 { font-size: 1.4rem; }
+  .step-card { padding: 1rem; }
+  .inline-fields { flex-direction: column; gap: 0.8rem; }
+  #bottom-preview { gap: 1rem; font-size: 0.85rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Simulateur d'Alchimie</h1>
+  <p class="subtitle">Donjons &amp; Dragons 3.5 &mdash; Artisanat (alchimie) &amp; fabrication de poison</p>
+</header>
+
+<div id="wizard">
+  <nav id="step-indicators"></nav>
+
+  <!-- ETAPE 0 : Mode -->
+  <div class="step" data-step="mode">
+    <div class="step-card">
+      <h2 class="step-title">Comment fabriquer ?</h2>
+      <input type="radio" name="craftMode" value="standard" checked style="display:none;">
+      <input type="radio" name="craftMode" value="improvised" style="display:none;">
+      <div class="mode-cards">
+        <div class="mode-card selected" data-mode="standard">
+          <div class="mode-icon">&#129514;</div>
+          <div class="mode-title">Classique</div>
+          <div class="mode-desc">Laboratoire d'alchimiste, ingrédients achetés, semaines de travail patient. Tout le catalogue est accessible.</div>
+          <div class="mode-tags">
+            <span class="mode-tag">Lanceur de sorts</span>
+            <span class="mode-tag">Matériaux 1/3 prix</span>
+            <span class="mode-tag">Catalogue complet</span>
+          </div>
+        </div>
+        <div class="mode-card" data-mode="improvised">
+          <div class="mode-icon">&#127795;</div>
+          <div class="mode-title">Improvisé</div>
+          <div class="mode-desc">Avec ce qu'on trouve dans la nature : résine, racines, venin de bête abattue. Bricolage rapide, dose unique.</div>
+          <div class="mode-tags">
+            <span class="mode-tag">Sans labo</span>
+            <span class="mode-tag">Gratuit</span>
+            <span class="mode-tag">Effet dégradé</span>
+            <span class="mode-tag">DD max 25</span>
+          </div>
+        </div>
+      </div>
+      <div class="note improv" id="improv-rules" style="display:none;">
+        <strong>Règles du mode improvisé (maison) :</strong>
+        <ul style="margin-top:0.4rem;margin-left:1.2rem;line-height:1.5;">
+          <li>Matériaux glanés sur place : <b>aucun coût en po</b>.</li>
+          <li><b>Pas de prérequis "lanceur de sorts"</b> : tout aventurier connaissant la nature peut tenter.</li>
+          <li>DD majoré de <b>+5</b> (matériaux de qualité incertaine, outils improvisés).</li>
+          <li>DD plafonné à <b>25</b> au total — au-delà, trop complexe pour le bricolage de campagne.</li>
+          <li>Projectiles : <b>-1 catégorie de dé</b> (1d8 → 1d6, 1d6 → 1d4, 1d4 → 1d3).</li>
+          <li>Élixirs / huiles / poudres : <b>durée divisée par 2</b>.</li>
+          <li>Conservation : <b>24 h max</b>, dose unique.</li>
+          <li><b>Capsules indisponibles</b> en improvisé (mécanisme trop technique).</li>
+          <li>La compétence <b>Survie</b> peut remplacer Artisanat (alchimie), mais avec <b>+5 DD supplémentaire</b>.</li>
+          <li>Test raté de 5+ : non seulement perdu, mais <b>50 % de retour de flamme</b> (1d4 dégâts du type concerné).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ETAPE 1 : Branche -->
+  <div class="step" data-step="branch">
+    <div class="step-card">
+      <h2 class="step-title">Que voulez-vous fabriquer ?</h2>
+      <input type="radio" name="branch" value="substance" checked style="display:none;">
+      <input type="radio" name="branch" value="capsule" style="display:none;">
+      <input type="radio" name="branch" value="poison" style="display:none;">
+      <div class="mode-cards">
+        <div class="mode-card selected" data-branch="substance">
+          <div class="mode-icon">&#128137;</div>
+          <div class="mode-title">Substance alchimique</div>
+          <div class="mode-desc">Projectiles, élixirs, huiles, poudres, fumigènes &mdash; ~70 objets du catalogue.</div>
+          <div class="mode-tags"><span class="mode-tag">Artisanat (alchimie)</span></div>
+        </div>
+        <div class="mode-card" data-branch="capsule">
+          <div class="mode-icon">&#128138;</div>
+          <div class="mode-title">Capsule alchimique</div>
+          <div class="mode-desc">Petites doses concentrées à activer en action rapide via un contenant.</div>
+          <div class="mode-tags"><span class="mode-tag">Codex Aventureux</span><span class="mode-tag">Contenant requis</span></div>
+        </div>
+        <div class="mode-card" data-branch="poison">
+          <div class="mode-icon">&#128520;</div>
+          <div class="mode-title">Poison</div>
+          <div class="mode-desc">Fabrication de poison : règle spéciale avec accès à la source brute.</div>
+          <div class="mode-tags"><span class="mode-tag">Artisanat (poison)</span><span class="mode-tag">1/6 ou 3/4 prix</span></div>
+        </div>
+      </div>
+      <div class="note warning" id="branch-warn" style="display:none;margin-top:1rem;"></div>
+    </div>
+  </div>
+
+  <!-- ETAPE 2 : Catalogue / Personnalisé -->
+  <div class="step" data-step="catalog">
+    <div class="step-card">
+      <h2 class="step-title">Choisissez un objet</h2>
+      <div class="catalog-search">
+        <input type="text" id="catalog-search" placeholder="Rechercher (nom, effet)…" autocomplete="off">
+        <span class="count" id="catalog-count"></span>
+      </div>
+      <div class="field-group">
+        <div class="cat-filter" id="cat-filter"></div>
+      </div>
+      <div class="catalog-list" id="catalog-list"></div>
+      <div class="note" style="margin-top:0.8rem;">Cliquez sur un objet pour le sélectionner. Vous pourrez ensuite ajuster ses paramètres à l'étape suivante.</div>
+    </div>
+  </div>
+
+  <!-- ETAPE 3 : Détails -->
+  <div class="step" data-step="details">
+    <div class="step-card">
+      <h2 class="step-title">Détails de l'objet</h2>
+      <div class="preset-meta" id="preset-meta"></div>
+      <div class="field-group">
+        <label for="itemName">Nom</label>
+        <input type="text" id="itemName" placeholder="Ex : Feu grégeois">
+      </div>
+      <div class="inline-fields">
+        <div class="field-group">
+          <label for="itemPrice">Prix de vente (po)</label>
+          <input type="number" id="itemPrice" value="20" min="1" max="10000">
+          <div class="hint" id="itemPrice-hint">Détermine le coût des matières premières.</div>
+        </div>
+        <div class="field-group">
+          <label for="itemDC">DD d'Artisanat de base</label>
+          <input type="number" id="itemDC" value="20" min="5" max="50">
+          <div class="hint" id="itemDC-hint">Issu de la table officielle ou estimation.</div>
+        </div>
+      </div>
+      <div class="field-group" id="poison-fields">
+        <div class="inline-fields">
+          <div class="field-group">
+            <label for="poisonType">Type de poison</label>
+            <select id="poisonType">
+              <option value="Contact">Contact</option>
+              <option value="Blessure">Blessure</option>
+              <option value="Inhalation">Inhalation</option>
+              <option value="Ingestion">Ingestion</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="poisonSaveDC">DD Vigueur du poison</label>
+            <input type="number" id="poisonSaveDC" value="15" min="1" max="40">
+          </div>
+        </div>
+        <div class="inline-fields">
+          <div class="field-group">
+            <label for="poisonInitial">Effet initial</label>
+            <input type="text" id="poisonInitial" placeholder="Ex : 1d4 For">
+          </div>
+          <div class="field-group">
+            <label for="poisonSecondary">Effet secondaire</label>
+            <input type="text" id="poisonSecondary" placeholder="Ex : 2d6 For">
+          </div>
+        </div>
+      </div>
+      <div class="field-group">
+        <label for="itemEffect">Effet (résumé)</label>
+        <textarea id="itemEffect" placeholder="Description courte de l'effet..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- ETAPE 4 : Fabricant -->
+  <div class="step" data-step="crafter">
+    <div class="step-card">
+      <h2 class="step-title">Le fabricant</h2>
+      <div class="field-group">
+        <label for="craftSkill" id="craftSkillLabel">Degré de maîtrise en Artisanat (alchimie)</label>
+        <input type="number" id="craftSkill" value="5" min="0" max="40">
+        <div class="hint">Le total : rangs + Int + dons + bonus raciaux (avant modificateurs ci-dessous).</div>
+      </div>
+      <div class="field-group">
+        <span class="label">Modificateurs</span>
+        <div class="checkbox-group">
+          <label><input type="checkbox" id="modLab" checked> Laboratoire d'alchimie (+2 circonstances)</label>
+          <label><input type="checkbox" id="modGnome"> Personnage gnome (+2 racial à Artisanat alchimie)</label>
+          <label><input type="checkbox" id="modKitPoison"> Trousse de l'empoisonneur (+2) <span class="hint">— poisons et antidotes</span></label>
+          <label><input type="checkbox" id="modMaster"> Outils de maître artisan (+2)</label>
+          <label><input type="checkbox" id="modInferior"> Outils improvisés / de qualité inférieure (-2)</label>
+        </div>
+      </div>
+      <div class="field-group" id="poisonAccess-field">
+        <span class="label">Accès à la source brute (venin / plante)</span>
+        <div class="radio-group">
+          <label><input type="radio" name="poisonAccess" value="yes" checked> Oui &mdash; matières premières à <b>1/6</b> du prix</label>
+          <label><input type="radio" name="poisonAccess" value="no"> Non &mdash; matières premières à <b>3/4</b> du prix (si trouvable)</label>
+        </div>
+      </div>
+      <div class="field-group" id="improvSkill-field" style="display:none;">
+        <span class="label">Compétence utilisée (mode improvisé)</span>
+        <div class="radio-group">
+          <label><input type="radio" name="improvSkill" value="alchimie" checked> Artisanat (alchimie) &mdash; DD +5 (déjà appliqué)</label>
+          <label><input type="radio" name="improvSkill" value="survie"> Survie &mdash; DD <b>+10</b> au total (alternative narrative)</label>
+        </div>
+      </div>
+      <div class="field-group">
+        <span class="label">DD accéléré (Codex Aventureux)</span>
+        <div class="radio-group">
+          <label><input type="radio" name="acceleratedDC" value="0" checked> Aucun &mdash; cadence normale</label>
+          <label><input type="radio" name="acceleratedDC" value="10"> +10 DD &mdash; accélère la progression</label>
+          <label><input type="radio" name="acceleratedDC" value="20"> +20 DD &mdash; cadence forcée</label>
+          <label><input type="radio" name="acceleratedDC" value="30"> +30 DD &mdash; risque élevé</label>
+        </div>
+        <div class="hint">Augmenter le DD volontairement multiplie la progression hebdomadaire (test × DD). Décidé avant le test.</div>
+      </div>
+      <div class="field-group" id="cadence-field">
+        <span class="label">Cadence des tests</span>
+        <div class="radio-group">
+          <label><input type="radio" name="cadence" value="week" checked> Semaine &mdash; progression × DD comparée au prix en pa</label>
+          <label><input type="radio" name="cadence" value="day"> Jour &mdash; progression × DD comparée au prix en pc (10× plus fin)</label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ETAPE 5 : Récapitulatif -->
+  <div class="step" data-step="summary">
+    <div class="step-card" id="summary-content"></div>
+  </div>
+
+  <div id="nav-buttons">
+    <button class="btn btn-prev" id="btn-prev">&larr; Précédent</button>
+    <button class="btn btn-next" id="btn-next">Suivant &rarr;</button>
+  </div>
+</div>
+
+<div id="bottom-preview">
+  <div class="pv-block">
+    <span class="pv-label">Coût matières</span>
+    <strong id="pv-cost">&mdash;</strong>
+  </div>
+  <div class="pv-block">
+    <span class="pv-label">DD final</span>
+    <strong id="pv-dc">&mdash;</strong>
+  </div>
+  <div class="pv-block">
+    <span class="pv-label">Test moyen</span>
+    <strong id="pv-test">&mdash;</strong>
+  </div>
+  <div class="pv-block">
+    <span class="pv-label">Réussite</span>
+    <strong id="pv-success">&mdash;</strong>
+  </div>
+  <div class="pv-block">
+    <span class="pv-label">Temps estimé</span>
+    <strong id="pv-time">&mdash;</strong>
+  </div>
+</div>
+
+<script>
+// ======================== DATA ========================
+
+const SUBSTANCES = [
+  // Projectiles offensifs
+  { id:'acide', name:'Acide (flasque)', cat:'projectile', price:10, weight:500, dc:15, range:'3 m', damage:'1d6', dtype:'acide', effect:'Attaque de contact à distance. Aspersion 1 pt à 1,50 m.', src:'MdJ' },
+  { id:'acide_ardent', name:'Acide ardent (flasque)', cat:'projectile', price:30, weight:500, dc:20, range:'3 m', damage:'1d4+1d4', dtype:'acide+feu', effect:'1d4 acide + 1d4 feu. Brûle 1d4 round suivant (Réf DD 15).', src:'Eberron' },
+  { id:'acide_mineral', name:"Acide minéral d'alchimiste", cat:'projectile', price:20, weight:500, dc:22, range:'3 m', damage:'1d6', dtype:'acide', effect:'1d6 vs créatures Terre. 3d6 vs pierre/roche inertes.', src:'Outre-Terre' },
+  { id:'feu_gregeois', name:'Feu grégeois (flasque)', cat:'projectile', price:20, weight:500, dc:20, range:'3 m', damage:'1d6', dtype:'feu', effect:'1d6 feu + 1d6 round suivant (Réf DD 15 pour étouffer).', src:'MdJ' },
+  { id:'givre_alchimique', name:'Givre alchimique', cat:'projectile', price:25, weight:500, dc:18, range:'3 m', damage:'1d8', dtype:'froid', effect:'Comme feu grégeois, froid, sans dégâts continus.', src:'Eberron' },
+  { id:'etincelle_alchimique', name:'Étincelle alchimique', cat:'projectile', price:25, weight:500, dc:18, range:'3 m', damage:'1d8', dtype:'électricité', effect:'Comme feu grégeois, électricité, sans dégâts continus.', src:'Eberron' },
+  { id:'braise_liquide', name:'Braise liquide (flasque)', cat:'projectile', price:600, weight:500, dc:25, range:'3 m', damage:'3d6', dtype:'feu', effect:'3d6 feu + 3d6 round suivant (Réf DD 17 pour étouffer).', src:'Planaire' },
+  { id:'sel_liquide', name:'Sel liquide (fiole)', cat:'projectile', price:200, weight:500, dc:null, range:'3 m', damage:'2d6', dtype:'dessèchement', effect:'2d6 (2d8 plantes/élém. eau). PAS via alchimie.', src:'Sandstorm' },
+  { id:'defoliant', name:'Défoliant (flasque)', cat:'projectile', price:20, weight:500, dc:20, range:'3 m', damage:'2d4', dtype:'vs Plantes', effect:'2d4 vs Plantes ; détruit plantes ordinaires.', src:'A&E' },
+  { id:'eau_benite', name:'Eau bénite (flasque)', cat:'projectile', price:25, weight:500, dc:null, range:'3 m', damage:'2d4', dtype:'sacré', effect:'2d4 vs MV/Extérieurs mauvais. Sort divin, PAS via alchimie.', src:'MdJ' },
+  { id:'eau_anarchique', name:'Eau anarchique (flasque)', cat:'projectile', price:50, weight:500, dc:null, range:'3 m', damage:'2d4', dtype:'chaos', effect:'2d4 vs Extérieurs loyaux. PAS via alchimie.', src:'Planaire' },
+  { id:'eau_axiomatique', name:'Eau axiomatique (flasque)', cat:'projectile', price:50, weight:500, dc:null, range:'3 m', damage:'2d4', dtype:'loi', effect:'2d4 vs Extérieurs chaotiques. PAS via alchimie.', src:'Planaire' },
+  { id:'eau_marees', name:'Eau des marées rouges', cat:'projectile', price:25, weight:250, dc:null, range:'3 m', damage:'—', dtype:'cécité', effect:'Cécité 2d4 r (Réf DD 15). PAS via alchimie.', src:'Planaire' },
+  { id:'eau_noire', name:'Eau noire (flasque)', cat:'projectile', price:100, weight:500, dc:25, range:'3 m', damage:'—', dtype:'spécial', effect:"Souille 27 m³ d'eau. Noyade des créatures aquatiques.", src:'Outre-Terre' },
+  { id:'billes_pretre', name:'Billes de prêtre', cat:'projectile', price:20, weight:300, dc:null, range:'fronde', damage:'+1d4', dtype:'sacré', effect:'Bille de fronde + eau bénite (+1d4 vs MV/Ext. mauvais). PAS via alchimie seule.', src:'Libris Mortis' },
+  { id:'bombe_infectante', name:'Bombe infectante', cat:'projectile', price:50, weight:2000, dc:22, range:'3 m', damage:'—', dtype:'maladie', effect:'Nuage 9 m diam ; fièvre gloussante.', src:'MdJ' },
+  { id:'boule_flash', name:'Boule flash', cat:'projectile', price:50, weight:null, dc:25, range:'1,5 m', damage:'—', dtype:'aveuglement', effect:'Aveugle 1 r + ébloui 1 r à 1,5 m (Vig DD 15).', src:'Codex Aventureux' },
+  { id:'boulettes_explosives', name:'Boulettes explosives (sac)', cat:'projectile', price:50, weight:1000, dc:25, range:'sol', damage:'1d6', dtype:'son', effect:'Couvrent 1 case ; déclenchement par mouvement (Réf DD 15).', src:'Races de la Pierre' },
+  { id:'casille', name:'Casille', cat:'projectile', price:30, weight:250, dc:20, range:'onguent', damage:'—', dtype:'spécial', effect:'Sur ossements : -2 CA naturelle du squelette, éclats à la mort.', src:'Libris Mortis' },
+  { id:'cecinain', name:'Cécinain', cat:'projectile', price:50, weight:500, dc:25, range:'3 m', damage:'—', dtype:'anti-vision', effect:'Suspend vision dans le noir 10 min (Réf DD 15).', src:'A&E' },
+  { id:'feu_embaumant', name:'Feu embaumant', cat:'projectile', price:20, weight:250, dc:20, range:'onguent', damage:'—', dtype:'animation', effect:'Anime un cadavre en zombi enflammé.', src:'Libris Mortis' },
+  { id:'magnetite', name:'Magnétite élémentaire', cat:'projectile', price:200, weight:25000, dc:null, range:'3 m', damage:'2d6', dtype:'contondant', effect:'2d6 contondant ; alourdit la cible. PAS via alchimie.', src:'Planaire' },
+  { id:'pierre_tonnerre', name:'Pierre à tonnerre', cat:'projectile', price:30, weight:500, dc:20, range:'6 m', damage:'—', dtype:'sonique', effect:'Surdité 1 h dans 3 m (Vig DD 15).', src:'MdJ' },
+  { id:'sable_sommeil', name:'Sable du sommeil (flasque)', cat:'projectile', price:50, weight:500, dc:12, range:'3 m', damage:'—', dtype:'sommeil', effect:'Sommeil 1 min (Vig DD 15), ≤4 DV uniquement.', src:'Sandstorm' },
+  { id:'sacoche_immo', name:'Sacoche immobilisante', cat:'projectile', price:50, weight:2000, dc:25, range:'3 m', damage:'—', dtype:'englue', effect:'Englue la cible : -2 attaque, -4 Dex (Réf DD 15).', src:'MdJ' },
+  { id:'tube_aveuglant', name:'Tube aveuglant', cat:'projectile', price:30, weight:500, dc:20, range:'18 m', damage:'—', dtype:'aveuglement', effect:'Aveugle 1d3 r dans 18 m (Vig DD 13).', src:'GdPM' },
+
+  // Éclairage & signal
+  { id:'allume_feu', name:'Allume-feu', cat:'eclairage', price:1, weight:null, dc:20, effect:'Allume une torche en action simple (au lieu de complexe).', src:'MdJ' },
+  { id:'baton_eclairant', name:'Bâton éclairant', cat:'eclairage', price:2, weight:500, dc:25, effect:'Éclaire 9 m vif / 18 m faible pendant 6 h.', src:'MdJ' },
+  { id:'argent_luisant', name:'Argent luisant (fiole)', cat:'eclairage', price:100, weight:500, dc:25, effect:'Éclaire 18 m, 24 h débouchée / 6 h cassée. Sans chaleur.', src:'Experts 3.5' },
+  { id:'feu_gelifie', name:'Feu gélifié', cat:'eclairage', price:10, weight:1000, dc:20, effect:'Lumière froide 24 h en cubes 5 cm (12 utilisations).', src:'Races de la Pierre' },
+  { id:'torche_signal', name:'Torche de signal', cat:'eclairage', price:1, weight:500, dc:15, effect:'Torche aux flammes colorées (verte, bleue, jaune).', src:'—' },
+  { id:'torche_rapide', name:'Torche rapide', cat:'eclairage', price:5, weight:250, dc:null, effect:"S'allume au contact de l'air, 10 min, même sous l'eau.", src:'Complete Mage' },
+  { id:'torche_eternelle', name:'Torche éternelle', cat:'eclairage', price:110, weight:500, dc:null, effect:'Torche enchantée (flamme éternelle). PAS via alchimie.', src:'MdJ' },
+  { id:'encre_fantomatique', name:'Encre fantomatique', cat:'eclairage', price:10, weight:null, dc:20, effect:'Texte révélé uniquement sous une lumière spécifique.', src:'Encre & Sang' },
+  { id:'poudre_vnoir', name:'Poudre de vision dans le noir', cat:'eclairage', price:10, weight:null, dc:20, effect:'Message lisible uniquement en vision dans le noir.', src:'Drow' },
+
+  // Fumigènes & gaz
+  { id:'baton_fumigene', name:'Bâton fumigène', cat:'fumigene', price:20, weight:250, dc:20, effect:"Cube de fumée 3 m d'arête (effet : nappe de brouillard).", src:'MdJ' },
+  { id:'baton_fumigene_nocif', name:'Bâton fumigène nocif', cat:'fumigene', price:80, weight:250, dc:20, effect:'+ Vig DD 15 ou nausée 1 round.', src:'Eberron' },
+  { id:'parfum_lys_arachne', name:'Parfum de lys-arachné', cat:'fumigene', price:75, weight:null, dc:25, effect:'Repousse vermines (sauf araignées) (Vol DD 15).', src:'Races de la Pierre' },
+  { id:'puanteur_feline', name:'Puanteur féline', cat:'fumigene', price:50, weight:null, dc:20, effect:'Masque odeur (Survie DD 15 pour pister), 10 min.', src:'Codex Aventureux' },
+
+  // Élixirs à boire
+  { id:'antidote', name:'Antidote (fiole)', cat:'elixir', price:50, weight:null, dc:25, effect:'+5 alchimie aux jets de Vigueur vs poison, 1 h.', src:'MdJ' },
+  { id:'antipoison', name:'Antipoison (comprimé)', cat:'elixir', price:20, weight:null, dc:22, effect:'+4 alchimie vs poisons ingérés, 2 h.', src:'Poisoncraft' },
+  { id:'baume_guerisseur', name:'Baume guérisseur', cat:'elixir', price:10, weight:null, dc:20, effect:'+1 alchimie aux Premiers secours, 1 min.', src:'Codex Aventureux' },
+  { id:'epaississant_sang', name:'Épaississant de sang', cat:'elixir', price:75, weight:500, dc:25, effect:"-2 Dex / +2 Con alchim 12 h ; ralentit l'agonie.", src:'Dragon #324' },
+  { id:'liqueur_draconique', name:'Liqueur draconique', cat:'elixir', price:50, weight:250, dc:25, effect:'+1 alchimie aux jets de Vigueur, 1 h.', src:'Dragon #301' },
+  { id:'nerf', name:'Nerf', cat:'elixir', price:25, weight:null, dc:25, effect:'+2 alchimie vs effets de terreur, 1 h.', src:'Complete Scoundrel' },
+  { id:'serum_voyageur', name:'Sérum du voyageur', cat:'elixir', price:5, weight:250, dc:5, effect:'+2 Con vs dégâts non-létaux de marche forcée.', src:'Dragon #301' },
+  { id:'sirop_harmonie', name:"Sirop d'harmonie avec la nature", cat:'elixir', price:50, weight:null, dc:25, effect:'+1 alchimie Dressage/empathie sauvage, 12 h.', src:'Codex Aventureux' },
+  { id:'jus_guivre', name:'Jus de guivre blanche', cat:'elixir', price:100, weight:500, dc:20, effect:'Résistance froid 10, 2 minutes.', src:'Experts 3.5' },
+  { id:'jus_extincteur', name:'Jus extincteur', cat:'elixir', price:100, weight:500, dc:20, effect:'Résistance feu 10, 2 minutes.', src:'Experts 3.5' },
+  { id:'jus_flash', name:'Jus flash', cat:'elixir', price:100, weight:500, dc:20, effect:'Résistance électricité 10, 2 minutes.', src:'Experts 3.5' },
+  { id:'peau_polaire', name:'Peau polaire', cat:'elixir', price:25, weight:500, dc:25, effect:'Absorbe 5 pts dégâts froid, 1 h.', src:'FrostBurn' },
+
+  // Huiles & onguents topiques
+  { id:'creme_camouflage', name:'Crème de camouflage', cat:'topique', price:50, weight:500, dc:20, effect:'+1 alchimie Discrétion, 1 h.', src:'Codex Aventureux' },
+  { id:"gel_anguille", name:"Gel de l'anguille", cat:'topique', price:20, weight:null, dc:20, effect:'+1 alchimie Évasion, 1 h.', src:'Codex Aventureux' },
+  { id:'mainsure', name:'Mainsûre', cat:'topique', price:20, weight:null, dc:20, effect:'+1 alchimie Escalade, 1 min.', src:'Codex Aventureux' },
+  { id:'pied_leger', name:'Pied-léger', cat:'topique', price:50, weight:500, dc:20, effect:'+1 alchimie Déplacement silencieux, 1 h.', src:'Codex Aventureux' },
+  { id:'huile_cloque', name:'Huile de cloque (fiole)', cat:'topique', price:15, weight:500, dc:25, effect:'1d4 dégâts/dose + -2 Dex 2d4 jours (Vig DD 15).', src:'Races de la Pierre' },
+  { id:'huile_longuevue', name:'Huile de longue-vue', cat:'topique', price:25, weight:null, dc:20, effect:'+1 alchimie Détection, 1 min.', src:'Codex Aventureux' },
+  { id:'huile_mystique', name:'Huile mystique (flasque)', cat:'topique', price:50, weight:250, dc:20, effect:'Détecte magie sur un objet, 1 round.', src:'Experts 3.5' },
+  { id:'huile_noire', name:'Huile noire (fiole)', cat:'topique', price:25, weight:null, dc:20, effect:'Protège équipement drow du soleil.', src:'Outre-Terre' },
+  { id:'huile_atramen', name:"Huile d'atramen (flasque)", cat:'topique', price:50, weight:500, dc:20, effect:'-4 Vigueur sur la cible, 1 min.', src:'Planaire' },
+  { id:'huile_blanche', name:'Huile blanche', cat:'topique', price:50, weight:500, dc:25, effect:'Arme touche les intangibles, 2 rounds.', src:'Libris Mortis' },
+  { id:'huile_ombre', name:"Huile d'ombre (flasque)", cat:'topique', price:5, weight:500, dc:25, effect:'Lanterne éclaire faiblement avec portée doublée.', src:'Dragon #337' },
+  { id:'lubrifiant_armure', name:'Lubrifiant pour armure', cat:'topique', price:40, weight:500, dc:15, effect:'-1 malus d\'armure, 1d4 h.', src:'Races de Faerun' },
+  { id:'isolation_armure', name:"Isolation d'armure (flasque)", cat:'topique', price:50, weight:1000, dc:25, effect:'+5 circonstances vs froid, 24 h.', src:'FrostBurn' },
+
+  // Poudres & pâtes
+  { id:'poudre_ouie', name:"Poudre d'ouïe fine", cat:'poudre', price:20, weight:null, dc:20, effect:'+1 alchimie Perception auditive, 1 min.', src:'Codex Aventureux' },
+  { id:'poudre_plumes', name:'Poudre de plumes', cat:'poudre', price:70, weight:250, dc:25, effect:'-1 attaques/dégâts/sauv./compétences 1 min (Vig DD 15).', src:'MdJ' },
+  { id:'poudre_gel', name:'Poudre de gel (flacon)', cat:'poudre', price:100, weight:500, dc:25, effect:'Gèle 1 m³ liquide ; 2d6 froid si avalée.', src:'FrostBurn' },
+  { id:'poudre_glace_rasoir', name:'Poudre de glace rasoir', cat:'poudre', price:50, weight:500, dc:25, effect:'Crée de la glace rasoir ; +1 tranchant arme froide.', src:'FrostBurn' },
+  { id:'pommade_gel', name:'Pommade de morsure de gel (jarre)', cat:'poudre', price:50, weight:500, dc:50, effect:'Récupère 2 pts affaibl. temp. (froid), 1 h.', src:'FrostBurn' },
+  { id:'pommade_faucon', name:'Pommade du faucon', cat:'poudre', price:50, weight:null, dc:25, effect:'+1 Détection/Fouille 2 min, puis -2 pendant 10 min.', src:'Codex Aventureux' },
+  { id:'pate_cri', name:'Pâte à cri', cat:'poudre', price:50, weight:500, dc:20, effect:"Cri à l'exposition à la lumière, 1 round.", src:'Outre-Terre' },
+  { id:'pate_criard', name:'Pâte de criard', cat:'poudre', price:50, weight:250, dc:20, effect:'Cri strident répété à la lumière.', src:'Dragon #298' },
+  { id:'chandelle_meticulosite', name:'Chandelle de méticulosité', cat:'poudre', price:100, weight:500, dc:25, effect:'+1 Contrefaçon / Décryptage / Estimation / Fouille, 1 h.', src:'Codex Aventureux' },
+  { id:'brilleclat', name:'Brilléclat', cat:'poudre', price:5, weight:null, dc:20, effect:'+4 Estimation / Artisanat gemmes, 1 min.', src:'Dragon #291' },
+  { id:'nuit_liquide', name:'Nuit liquide', cat:'poudre', price:150, weight:250, dc:25, effect:'MV ignore vulnérabilité au soleil, 1 h.', src:'Libris Mortis' },
+
+  // Divers
+  { id:'graisse_enclench', name:"Graisse d'enclenchement", cat:'divers', price:20, weight:null, dc:20, effect:'+1 alchimie Crochetage, 1 min.', src:'Codex Aventureux' },
+  { id:'papier_faussaire', name:'Papier du faussaire', cat:'divers', price:10, weight:null, dc:20, effect:'+2 alchimie Contrefaçon.', src:'Complete Scoundrel' },
+  { id:'rations_desh', name:'Rations déshydratées (par jour)', cat:'divers', price:2, weight:250, dc:15, effect:'Nourriture légère, longue conservation.', src:'A&E' },
+  { id:'craie_glace', name:'Craie de glace', cat:'divers', price:20, weight:null, dc:15, effect:'Marque temporaire sur surface de glace.', src:'FrostBurn' },
+  { id:'toxifiant', name:'Toxifiant', cat:'divers', price:10, weight:null, dc:20, effect:'+1 DD du poison ciblé, 1 h (additif).', src:'Poisoncraft' },
+  { id:'venin_nocturne', name:'Venin nocturne', cat:'divers', price:500, weight:100, dc:35, effect:"Additif poison : 2e Vig à l'échec du 1er ou sommeil 1 min.", src:'Dragon #301' },
+];
+
+const SUBSTANCE_CATS = [
+  { id:'all', label:'Tous' },
+  { id:'projectile', label:'Projectile offensif' },
+  { id:'eclairage', label:'Éclairage / signal' },
+  { id:'fumigene', label:'Fumigène / gaz' },
+  { id:'elixir', label:'Élixir à boire' },
+  { id:'topique', label:'Huile / onguent' },
+  { id:'poudre', label:'Poudre / pâte' },
+  { id:'divers', label:'Divers / additif' },
+];
+
+const CAPSULES = [
+  // Défensives (à ingérer)
+  { id:'cap_antidote', name:"Capsule d'antidote", cat:'defensive', price:15, weight:null, dc:20, effect:'+1 alchimie Vigueur vs poisons, 1 min.' },
+  { id:'cap_insens', name:"Capsule d'insensibilité", cat:'defensive', price:15, weight:null, dc:20, effect:'Ignore restrictions "chancelant" pour 1 round.' },
+  { id:'cap_bras_fer', name:'Capsule de bras de fer', cat:'defensive', price:125, weight:null, dc:35,
+    effect:'+1 alchimie Force et dégâts CaC, 2 rounds, puis fatigué.',
+    liteEffect:'+1 alchimie dégâts CaC 1 round, puis fatigué (sans bonus de Force).' },
+  { id:'cap_pas_geant', name:'Capsule de pas de géant', cat:'defensive', price:15, weight:null, dc:35,
+    effect:'+1,5 m vitesse 2 rounds, puis fatigué.',
+    liteEffect:'+1,5 m vitesse 1 round seulement, puis fatigué.' },
+  { id:'cap_saut', name:'Capsule de saut', cat:'defensive', price:15, weight:null, dc:25,
+    effect:'+4 alchimie Saut, 1 round.',
+    liteEffect:'+2 alchimie Saut, 1 round (version diluée).' },
+  { id:'cap_stabilite', name:'Capsule de stabilité', cat:'defensive', price:15, weight:null, dc:20, effect:'+1 alchimie Équilibre, 1 round.' },
+  // Offensives (à appliquer sur arme)
+  { id:'cap_etincelle', name:"Capsule d'étincelle", cat:'offensive', price:25, weight:null, dc:25,
+    effect:'Arme +1d6 électricité, 1 round.',
+    liteEffect:'Arme +1d4 électricité, 1 round (dose diluée).' },
+  { id:'cap_flammeche', name:'Capsule de flammèche', cat:'offensive', price:25, weight:null, dc:25,
+    effect:'Arme +1d6 feu, 1 round.',
+    liteEffect:'Arme +1d4 feu, 1 round (dose diluée).' },
+  { id:'cap_froidure', name:'Capsule de froidure', cat:'offensive', price:25, weight:null, dc:25,
+    effect:'Arme +1d6 froid, 1 round.',
+    liteEffect:'Arme +1d4 froid, 1 round (dose diluée).' },
+  { id:'cap_fletrispectre', name:'Capsule de flétrispectre', cat:'offensive', price:100, weight:null, dc:35,
+    effect:'Arme touche intangibles, 3 rounds.',
+    liteEffect:'Arme touche les intangibles 1 round (et 1 attaque seulement).' },
+  { id:'cap_vif_argent', name:'Capsule de vif argent', cat:'offensive', price:50, weight:null, dc:30,
+    effect:'Arme compte comme argentée (malus -1 dég.), 3 rounds.',
+    liteEffect:'Arme compte comme argentée pour 1 round seulement.' },
+];
+
+const CAPSULE_CATS = [
+  { id:'all', label:'Toutes' },
+  { id:'defensive', label:'Défensive (ingérer)' },
+  { id:'offensive', label:'Offensive (sur arme)' },
+];
+
+const CONTENANTS = [
+  { id:'reservoir_def', name:'Réservoir à capsule', price:100, type:'défensive', desc:'Standard. Activation : action rapide.' },
+  { id:'dent_alch', name:'Dent alchimique', price:300, type:'défensive', desc:'Caché (Fouille DD 30). Activation : action rapide.' },
+  { id:'reservoir_off', name:'Réservoir à capsules offensives', price:100, type:'offensive', desc:'Attaché à une arme. Contient 1 capsule.' },
+  { id:'triple_off', name:'Triple réservoir à capsules offensives', price:450, type:'offensive', desc:'Attaché à une arme. Contient 3 capsules.' },
+];
+
+const POISONS = [
+  { id:'ajonc', name:'Ajonc à feuilles bleues', cost:120, type:'Blessure', saveDC:14, initial:'1 Con', secondary:'Perte de connaissance 1d3 h' },
+  { id:'bile_dragon', name:'Bile de dragon', cost:1500, type:'Contact', saveDC:26, initial:'3d6 For', secondary:'—' },
+  { id:'brume_folie', name:'Brume de folie', cost:1500, type:'Inhalation', saveDC:15, initial:'1d4 Sag', secondary:'2d6 Sag' },
+  { id:'cendres_ungol', name:"Cendres d'ungol", cost:1000, type:'Inhalation', saveDC:15, initial:'1 Cha', secondary:'1d6 Cha + 1 Cha (perm.)' },
+  { id:'essence_ombre', name:"Essence d'ombre", cost:250, type:'Blessure', saveDC:17, initial:'1 For', secondary:'2d6 For' },
+  { id:'lotus_noir', name:'Extrait de lotus noir', cost:4500, type:'Contact', saveDC:20, initial:'3d6 Con', secondary:'3d6 Con' },
+  { id:'sanvert', name:'Extrait de sanvert', cost:100, type:'Blessure', saveDC:13, initial:'1 Con', secondary:'1d2 Con' },
+  { id:'charognard', name:'Fluide cérébral de charognard rampant', cost:200, type:'Contact', saveDC:13, initial:'Paralysie 2d6 min', secondary:'—' },
+  { id:'mortelame', name:'Mortelame', cost:1800, type:'Blessure', saveDC:20, initial:'1d6 Con', secondary:'2d6 Con' },
+  { id:'nitharite', name:'Nitharite', cost:650, type:'Contact', saveDC:13, initial:'—', secondary:'3d6 Con' },
+  { id:'pate_malyss', name:'Pâte de malyss', cost:500, type:'Contact', saveDC:16, initial:'1 Dex', secondary:'2d4 Dex' },
+  { id:'poudre_assonne', name:"Poudre d'assonne", cost:300, type:'Contact', saveDC:16, initial:'2d12 pv', secondary:'1d6 Con' },
+  { id:'terrinave', name:'Terrinave', cost:750, type:'Contact', saveDC:16, initial:'1d6 Dex', secondary:'2d6 Dex' },
+  { id:'tormentille', name:'Tormentille', cost:100, type:'Blessure', saveDC:12, initial:'—', secondary:'1d4 Con + 1d3 Sag' },
+  { id:'vapeurs_othur', name:"Vapeurs d'othur brûlé", cost:2100, type:'Inhalation', saveDC:18, initial:'1 Con', secondary:'3d6 Con' },
+  { id:'venin_araignee_m', name:"Venin d'araignée de taille M", cost:150, type:'Blessure', saveDC:13, initial:'1d4 For', secondary:'1d4 For' },
+  { id:'venin_guepe', name:'Venin de guêpe géante', cost:210, type:'Blessure', saveDC:18, initial:'1d6 Dex', secondary:'1d6 Dex' },
+  { id:'venin_mille_p', name:'Venin de mille-pattes de taille P', cost:90, type:'Blessure', saveDC:11, initial:'1d2 Dex', secondary:'1d2 Dex' },
+  { id:'venin_scorpion', name:'Venin de scorpion de taille G', cost:200, type:'Blessure', saveDC:18, initial:'1d6 For', secondary:'1d6 For' },
+  { id:'venin_ver_pourpre', name:'Venin de ver pourpre', cost:700, type:'Blessure', saveDC:24, initial:'1d6 For', secondary:'1d6 For' },
+  { id:'venin_vipere', name:'Venin de vipère à tête noire', cost:120, type:'Blessure', saveDC:11, initial:'1d6 Con', secondary:'1d6 Con' },
+  { id:'venin_wiverne', name:'Venin de wiverne', cost:3000, type:'Blessure', saveDC:17, initial:'2d6 Con', secondary:'2d6 Con' },
+];
+
+const POISON_CATS = [
+  { id:'all', label:'Tous' },
+  { id:'Blessure', label:'Blessure' },
+  { id:'Contact', label:'Contact' },
+  { id:'Inhalation', label:'Inhalation' },
+  { id:'Ingestion', label:'Ingestion' },
+];
+
+// ======================== STATE ========================
+
+function getDefaultState() {
+  return {
+    improvised: false,
+    branch: 'substance', // substance | capsule | poison
+    selectedId: null,
+    isCustom: false,
+    isLite: false,
+    // Item details
+    name: '',
+    price: 20,
+    dcBase: 20,
+    priceOfficial: null,
+    dcOfficial: null,
+    cat: 'projectile',
+    effect: '',
+    src: '',
+    range: '', damage: '', dtype: '', weight: null,
+    // Poison-specific
+    poisonType: 'Blessure', poisonSaveDC: 15, poisonInitial: '', poisonSecondary: '',
+    // Crafter
+    craftSkill: 5,
+    modLab: true, modGnome: false, modKitPoison: false, modMaster: false, modInferior: false,
+    poisonAccess: 'yes',
+    improvSkill: 'alchimie',
+    acceleratedDC: 0,
+    cadence: 'week',
+  };
+}
+
+let state = getDefaultState();
+let currentStepIndex = 0;
+
+// ======================== STEPS ========================
+
+const STEPS = ['mode', 'branch', 'catalog', 'details', 'crafter', 'summary'];
+
+function renderStepIndicators() {
+  const nav = document.getElementById('step-indicators');
+  nav.innerHTML = '';
+  STEPS.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'step-dot';
+    if (i === currentStepIndex) dot.classList.add('active');
+    else if (i < currentStepIndex) dot.classList.add('done');
+    nav.appendChild(dot);
+  });
+}
+
+function showStep(index) {
+  if (index < 0 || index >= STEPS.length) return;
+  currentStepIndex = index;
+  document.querySelectorAll('.step').forEach(el => el.classList.remove('visible'));
+  const stepName = STEPS[index];
+  const el = document.querySelector(`.step[data-step="${stepName}"]`);
+  if (el) el.classList.add('visible');
+  document.getElementById('btn-prev').disabled = index === 0;
+  const isLast = index === STEPS.length - 1;
+  const btnNext = document.getElementById('btn-next');
+  btnNext.textContent = isLast ? '' : 'Suivant →';
+  btnNext.style.visibility = isLast ? 'hidden' : 'visible';
+  renderStepIndicators();
+  // Bottom preview hidden until catalog selection
+  const showPreview = ['catalog', 'details', 'crafter', 'summary'].includes(stepName);
+  document.getElementById('bottom-preview').style.display = showPreview ? 'flex' : 'none';
+
+  if (stepName === 'catalog') renderCatalog();
+  if (stepName === 'details') renderDetailsStep();
+  if (stepName === 'crafter') renderCrafterStep();
+  if (stepName === 'summary') renderSummary();
+  updatePreview();
+  renderWarningBanner();
+}
+
+function renderWarningBanner() {
+  // Remove any existing inline warnings from all step-cards
+  document.querySelectorAll('.inline-warning').forEach(el => el.remove());
+  const cur = STEPS[currentStepIndex];
+  // Skip on mode/branch (no config) and summary (already detailed there)
+  if (cur === 'mode' || cur === 'branch' || cur === 'summary') return;
+  // Skip catalog if nothing selected (avoid noise on first visit)
+  if (cur === 'catalog' && !state.selectedId && !state.isCustom) return;
+  const dcInfo = computeDC();
+  const bonusInfo = computeBonus();
+  const prog = computeProgression();
+  let html = '';
+  let severity = ''; // '' (red) or 'warn' (gold)
+  // Probability-based warnings only fire once user has reached the crafter step
+  // (otherwise we'd alarm on the default skill=5 before they've configured anything).
+  const crafterReached = currentStepIndex >= STEPS.indexOf('crafter');
+  // 0. Tampering: user lowered DD or price significantly from preset
+  const dcTampered = state.dcOfficial != null && state.dcBase < state.dcOfficial - 2;
+  const priceTampered = state.priceOfficial != null && state.price < state.priceOfficial * 0.5;
+  if (dcTampered || priceTampered) {
+    severity = 'warn';
+    html = `<span class="wb-icon">&#9888;</span><b>Valeurs modifiées par rapport au modèle officiel.</b> `;
+    const issues = [];
+    if (dcTampered) issues.push(`DD <b>${state.dcBase}</b> au lieu de <b>${state.dcOfficial}</b>`);
+    if (priceTampered) issues.push(`prix <b>${state.price} po</b> au lieu de <b>${state.priceOfficial} po</b>`);
+    html += issues.join(' &middot; ') + '.';
+    html += `<span class="wb-fix">C'est légitime si votre MJ approuve une variante. Sinon, cliquez sur l'objet du catalogue pour restaurer les valeurs officielles.</span>`;
+  }
+  // 1. Improvised + base DC > 20 (substance only — capsules are auto-lite). Structural, always shown.
+  else if (state.improvised && state.dcBase > 20 && state.branch !== 'capsule') {
+    html = `<span class="wb-icon">&#9888;</span><b>Impossible en improvisé :</b> cet objet a un DD de base de ${state.dcBase} (le bricolage de campagne plafonne à 20). `;
+    html += `<span class="wb-fix">Choisissez un objet plus simple (DD ≤ 20), passez en personnalisé avec un DD plus bas, ou repassez en mode classique à l'étape « Comment fabriquer ? ».</span>`;
+  }
+  // 2. Skill cannot ever reach DC (need > 20 even with nat 20)
+  else if (crafterReached && dcInfo.dc - bonusInfo.bonus > 20) {
+    html = `<span class="wb-icon">&#9888;</span><b>Hors d'atteinte :</b> DD final ${dcInfo.dc} vs bonus ${bonusInfo.bonus >= 0 ? '+' : ''}${bonusInfo.bonus} — même un 20 naturel ne suffit pas. `;
+    html += `<span class="wb-fix">Augmentez le degré de maîtrise du fabricant, ajoutez des modificateurs (laboratoire, gnome…), ou retirez le DD accéléré.</span>`;
+  }
+  // 3. Very low success (≤ 10%): warn (gold)
+  else if (crafterReached && prog.successProb > 0 && prog.successProb <= 0.1) {
+    severity = 'warn';
+    html = `<span class="wb-icon">&#9888;</span><b>Succès très improbable :</b> ${Math.round(prog.successProb * 100)} % de réussite par test. `;
+    html += `<span class="wb-fix">Vous risquez d'enchaîner les échecs et de gâcher les matières premières. Augmentez le bonus du fabricant ou réduisez le DD.</span>`;
+  }
+  // 4. Success 0 (other causes)
+  else if (crafterReached && prog.successProb === 0) {
+    html = `<span class="wb-icon">&#9888;</span><b>Échec automatique :</b> le DD (${dcInfo.dc}) est inatteignable avec votre bonus (${bonusInfo.bonus >= 0 ? '+' : ''}${bonusInfo.bonus}). `;
+    html += `<span class="wb-fix">Ajustez le DD de base, baissez le DD accéléré ou augmentez le degré de maîtrise.</span>`;
+  }
+  if (!html) return;
+  const card = document.querySelector(`.step[data-step="${cur}"] .step-card`);
+  if (!card) return;
+  const div = document.createElement('div');
+  div.className = 'inline-warning' + (severity === 'warn' ? ' warn' : '');
+  div.innerHTML = html;
+  card.insertBefore(div, card.firstChild);
+}
+
+function nextStep() {
+  if (currentStepIndex < STEPS.length - 1) showStep(currentStepIndex + 1);
+}
+function prevStep() { if (currentStepIndex > 0) showStep(currentStepIndex - 1); }
+
+// ======================== HELPERS ========================
+
+function formatGP(po) {
+  if (po === 0) return 'Gratuit';
+  if (po < 1) { const pa = Math.round(po * 10); return (pa > 0 ? pa : 1) + ' pa'; }
+  if (po < 10) return (Math.round(po * 10) / 10).toLocaleString('fr-FR') + ' po';
+  return Math.round(po).toLocaleString('fr-FR') + ' po';
+}
+
+function formatDuration(minutes) {
+  if (minutes < 60) return Math.round(minutes) + ' min';
+  if (minutes < 1440) return Math.round(minutes / 60) + ' h';
+  const days = minutes / 1440;
+  if (days < 7) return (days === Math.floor(days) ? days : days.toFixed(1)) + ' j';
+  const weeks = days / 7;
+  return (weeks === Math.floor(weeks) ? weeks : weeks.toFixed(1)) + ' sem';
+}
+
+// Format crafting periods (week or day units) into the most readable unit:
+// - < 1 working day  → heures (base : 8 h de travail / jour)
+// - < 1 week         → jours
+// - ≥ 1 week         → semaines
+function formatPeriods(periods, cadence) {
+  if (!isFinite(periods) || periods <= 0) return '∞';
+  const hoursPerPeriod = cadence === 'day' ? 8 : 56; // 1 j = 8 h ; 1 sem = 7 × 8 = 56 h
+  const totalHours = periods * hoursPerPeriod;
+  if (totalHours < 1) return '< 1 h';
+  if (totalHours < 8) return Math.round(totalHours) + ' h';
+  const days = totalHours / 8;
+  if (days < 7) return (days < 3 ? days.toFixed(1) : Math.round(days)) + ' j';
+  const weeks = totalHours / 56;
+  if (weeks < 10) return weeks.toFixed(1) + ' sem';
+  return Math.round(weeks) + ' sem';
+}
+
+function degradeDice(diceStr) {
+  // 1d8 -> 1d6, 1d6 -> 1d4, 1d4 -> 1d3, multi-dice handled per die
+  if (!diceStr) return diceStr;
+  return diceStr.replace(/(\d+)d(\d+)/g, (m, n, d) => {
+    const di = parseInt(d);
+    let nd = di;
+    if (di === 8) nd = 6;
+    else if (di === 6) nd = 4;
+    else if (di === 4) nd = 3;
+    else if (di === 10) nd = 8;
+    else if (di === 12) nd = 10;
+    return n + 'd' + nd;
+  });
+}
+
+// ======================== UI: MODE & BRANCH ========================
+
+function selectMode(mode) {
+  const cards = document.querySelectorAll('.mode-card[data-mode]');
+  cards.forEach(c => c.classList.toggle('selected', c.dataset.mode === mode));
+  document.querySelector(`input[name="craftMode"][value="${mode}"]`).checked = true;
+  state.improvised = (mode === 'improvised');
+  document.getElementById('improv-rules').style.display = state.improvised ? '' : 'none';
+  // Re-apply selection so lite/full mode refreshes for capsules
+  if (state.selectedId) selectItem(state.selectedId);
+  updateBranchUI();
+  renderWarningBanner();
+}
+
+function selectBranch(branch) {
+  const cards = document.querySelectorAll('.mode-card[data-branch]');
+  cards.forEach(c => c.classList.toggle('selected', c.dataset.branch === branch));
+  document.querySelector(`input[name="branch"][value="${branch}"]`).checked = true;
+  state.branch = branch;
+  state.selectedId = null;
+  state.isCustom = false;
+  searchQuery = '';
+  const searchEl = document.getElementById('catalog-search');
+  if (searchEl) searchEl.value = '';
+  activeCatFilter = 'all';
+  // Reset relevant defaults
+  if (branch === 'substance') { state.cat = 'projectile'; state.dcBase = 20; state.price = 20; }
+  else if (branch === 'capsule') { state.cat = 'defensive'; state.dcBase = 20; state.price = 15; }
+  else if (branch === 'poison') { state.cat = 'all'; state.dcBase = 15; state.price = 100; state.poisonType = 'Blessure'; state.poisonSaveDC = 13; }
+  updateBranchUI();
+}
+
+function updateBranchUI() {
+  const cards = document.querySelectorAll('.mode-card[data-branch]');
+  cards.forEach(c => c.classList.toggle('selected', c.dataset.branch === state.branch));
+  const warn = document.getElementById('branch-warn');
+  if (state.improvised && state.branch === 'capsule') {
+    warn.style.display = '';
+    warn.className = 'note';
+    warn.innerHTML = "<b>Capsule improvisée :</b> une capsule est une petite fiole de verre fin destinée à être brisée entre les dents. En bricolage, on peut s'en sortir avec une coquille d'œuf, de la résine durcie ou de la cire. Seules les capsules de DD ≤ 20 (antidote, insensibilité, stabilité) restent réalisables — les autres demandent un dosage trop précis.";
+  } else if (state.improvised) {
+    warn.style.display = 'none';
+  } else {
+    warn.style.display = 'none';
+  }
+}
+
+// ======================== UI: CATALOG ========================
+
+function getCurrentCatalog() {
+  if (state.branch === 'substance') return SUBSTANCES;
+  if (state.branch === 'capsule') return CAPSULES;
+  return POISONS;
+}
+
+function getCurrentCats() {
+  if (state.branch === 'substance') return SUBSTANCE_CATS;
+  if (state.branch === 'capsule') return CAPSULE_CATS;
+  return POISON_CATS;
+}
+
+let activeCatFilter = 'all';
+let searchQuery = '';
+
+function renderCatalog() {
+  // Reset filter when changing branch
+  if (!getCurrentCats().some(c => c.id === activeCatFilter)) activeCatFilter = 'all';
+  // Render filter pills
+  const filterEl = document.getElementById('cat-filter');
+  filterEl.innerHTML = '';
+  getCurrentCats().forEach(c => {
+    const pill = document.createElement('span');
+    pill.className = 'cat-pill' + (activeCatFilter === c.id ? ' active' : '');
+    pill.textContent = c.label;
+    pill.onclick = () => { activeCatFilter = c.id; renderCatalog(); };
+    filterEl.appendChild(pill);
+  });
+  // Render items
+  const list = document.getElementById('catalog-list');
+  list.innerHTML = '';
+  // Custom item
+  const customItem = document.createElement('div');
+  customItem.className = 'catalog-item' + (state.isCustom ? ' selected' : '');
+  customItem.innerHTML = `<div class="ci-name">&#9881; Personnalisé</div><div class="ci-effect">Configurez tous les paramètres manuellement (prix, DD, effet).</div>`;
+  customItem.onclick = () => selectCustom();
+  list.appendChild(customItem);
+  // Filter & sort
+  const q = searchQuery.trim().toLowerCase();
+  const items = getCurrentCatalog().filter(it => {
+    if (activeCatFilter !== 'all') {
+      if (state.branch === 'poison') { if (it.type !== activeCatFilter) return false; }
+      else { if (it.cat !== activeCatFilter) return false; }
+    }
+    if (q) {
+      const hay = (it.name + ' ' + (it.effect || '') + ' ' + (it.initial || '') + ' ' + (it.secondary || '') + ' ' + (it.dtype || '')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  // Update count
+  const countEl = document.getElementById('catalog-count');
+  if (countEl) countEl.textContent = items.length + ' objet' + (items.length > 1 ? 's' : '');
+  // Empty state
+  if (items.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'catalog-empty';
+    empty.textContent = q ? `Aucun résultat pour « ${searchQuery} ».` : 'Aucun objet dans cette catégorie.';
+    list.appendChild(empty);
+  }
+  items.forEach(it => {
+    const div = document.createElement('div');
+    div.className = 'catalog-item';
+    if (state.selectedId === it.id) div.classList.add('selected');
+    const notAlchemy = (state.branch !== 'poison' && it.dc === null);
+    // Capsules in improvised: never disabled (we auto-apply lite mode if dc > 20)
+    // Substances/poisons in improvised: disabled if dc > 20
+    const tooComplex = state.improvised && state.branch !== 'capsule' && it.dc !== null && it.dc > 20;
+    const isLite = state.improvised && state.branch === 'capsule' && it.dc > 20 && it.liteEffect;
+    if (notAlchemy || tooComplex) div.classList.add('disabled');
+    // Tags
+    let tags = '';
+    if (state.branch === 'substance') {
+      const catLabel = (SUBSTANCE_CATS.find(c => c.id === it.cat) || {}).label || it.cat;
+      tags = `<span class="ci-tag">${catLabel}</span>`;
+      if (it.damage) tags += `<span class="ci-tag">${it.damage} ${it.dtype || ''}</span>`;
+    } else if (state.branch === 'capsule') {
+      const catLabel = (CAPSULE_CATS.find(c => c.id === it.cat) || {}).label || it.cat;
+      tags = `<span class="ci-tag">${catLabel}</span>`;
+    } else if (state.branch === 'poison') {
+      tags = `<span class="ci-tag">${it.type}</span><span class="ci-tag">DD Vig ${it.saveDC}</span>`;
+    }
+    const priceStr = (it.price || it.cost || 0).toLocaleString('fr-FR') + ' po';
+    const dcStr = (state.branch === 'poison') ? '' : (it.dc === null ? 'pas alchimie' : 'DD ' + it.dc);
+    let blockedNote = '';
+    if (notAlchemy) blockedNote = ' &mdash; <i>non fabricable via alchimie</i>';
+    else if (tooComplex) blockedNote = ' &mdash; <i>trop complexe pour l\'improvisé (DD &gt; 20)</i>';
+    let liteTag = isLite ? '<span class="ci-lite-tag">Version allégée (DD 20)</span>' : '';
+    const effectShown = state.branch === 'poison'
+      ? ((it.initial || '—') + ' / ' + (it.secondary || '—'))
+      : (isLite ? it.liteEffect : (it.effect || ''));
+    div.innerHTML = `
+      <div class="ci-name">${it.name}${liteTag}</div>
+      <div class="ci-meta">${tags} <b>${priceStr}</b>${dcStr ? ' &middot; ' + dcStr : ''}${blockedNote}</div>
+      <div class="ci-effect">${effectShown}</div>
+    `;
+    if (!notAlchemy && !tooComplex) div.onclick = () => selectItem(it.id);
+    list.appendChild(div);
+  });
+}
+
+function selectItem(id) {
+  state.selectedId = id;
+  state.isCustom = false;
+  const item = getCurrentCatalog().find(i => i.id === id);
+  if (!item) return;
+  // Lite mode for capsules in improvised
+  const useLite = state.improvised && state.branch === 'capsule' && item.dc > 20 && item.liteEffect;
+  state.isLite = useLite;
+  state.name = item.name + (useLite ? ' (allégée)' : '');
+  state.cat = item.cat || state.cat;
+  state.effect = useLite ? item.liteEffect : (item.effect || '');
+  state.src = item.src || '';
+  if (state.branch === 'poison') {
+    state.price = item.cost || 0;
+    state.priceOfficial = state.price;
+    // Default DC tier based on market price (GM discretion in 3.5)
+    if (state.price < 200) state.dcBase = 15;
+    else if (state.price < 1000) state.dcBase = 20;
+    else if (state.price < 3000) state.dcBase = 25;
+    else state.dcBase = 30;
+    state.dcOfficial = state.dcBase;
+    state.poisonType = item.type;
+    state.poisonSaveDC = item.saveDC;
+    state.poisonInitial = item.initial || '';
+    state.poisonSecondary = item.secondary || '';
+  } else {
+    state.price = item.price || 0;
+    state.priceOfficial = state.price;
+    state.dcBase = useLite ? 20 : (item.dc || 20);
+    state.dcOfficial = state.dcBase;
+    state.weight = item.weight;
+    state.range = item.range || '';
+    state.damage = item.damage || '';
+    state.dtype = item.dtype || '';
+  }
+  renderCatalog();
+  updatePreview();
+  renderWarningBanner();
+}
+
+function selectCustom() {
+  state.isCustom = true;
+  state.selectedId = null;
+  state.isLite = false;
+  state.priceOfficial = null;
+  state.dcOfficial = null;
+  state.name = '';
+  state.effect = '';
+  state.src = '';
+  if (state.branch === 'substance') { state.cat = 'projectile'; state.price = 20; state.dcBase = 20; }
+  else if (state.branch === 'capsule') { state.cat = 'defensive'; state.price = 15; state.dcBase = 20; }
+  else if (state.branch === 'poison') { state.price = 100; state.dcBase = 15; state.poisonType = 'Blessure'; state.poisonSaveDC = 13; state.poisonInitial = ''; state.poisonSecondary = ''; }
+  renderCatalog();
+  updatePreview();
+  renderWarningBanner();
+}
+
+// ======================== UI: DETAILS ========================
+
+function renderDetailsStep() {
+  // Show preset meta if any
+  const meta = document.getElementById('preset-meta');
+  if (state.selectedId) {
+    const item = getCurrentCatalog().find(i => i.id === state.selectedId);
+    meta.style.display = '';
+    meta.innerHTML = `<b>Modèle :</b> ${item.name}${item.src ? ' — <i>' + item.src + '</i>' : ''}. Vous pouvez ajuster les champs ci-dessous.`;
+  } else if (state.isCustom) {
+    meta.style.display = '';
+    meta.innerHTML = `<b>Mode personnalisé :</b> remplissez tous les champs librement.`;
+  } else {
+    meta.style.display = 'none';
+  }
+  // Populate fields
+  document.getElementById('itemName').value = state.name || '';
+  document.getElementById('itemPrice').value = state.price;
+  document.getElementById('itemDC').value = state.dcBase;
+  document.getElementById('itemEffect').value = state.effect || '';
+  // Poison fields visibility
+  document.getElementById('poison-fields').style.display = (state.branch === 'poison') ? '' : 'none';
+  if (state.branch === 'poison') {
+    document.getElementById('poisonType').value = state.poisonType;
+    document.getElementById('poisonSaveDC').value = state.poisonSaveDC;
+    document.getElementById('poisonInitial').value = state.poisonInitial || '';
+    document.getElementById('poisonSecondary').value = state.poisonSecondary || '';
+  }
+  // DC field: show for all branches (for poison, the GM sets it based on rarity)
+  const dcField = document.getElementById('itemDC').parentElement;
+  dcField.style.display = '';
+  updateOfficialHints();
+}
+
+function updateOfficialHints() {
+  const dcHint = document.getElementById('itemDC-hint');
+  const priceHint = document.getElementById('itemPrice-hint');
+  if (!dcHint || !priceHint) return;
+  if (state.dcOfficial != null) {
+    const liteNote = state.isLite ? ' (allégée — modèle plafonné à 20)' : '';
+    dcHint.innerHTML = `<b>Modèle officiel :</b> DD ${state.dcOfficial}${liteNote}.`;
+  } else if (state.branch === 'poison') {
+    dcHint.textContent = 'Pour les poisons, le DD est à la discrétion du MJ (15 simple, 20 standard, 25+ exotique).';
+  } else {
+    dcHint.textContent = 'Issu de la table officielle ou estimation.';
+  }
+  if (state.priceOfficial != null) {
+    priceHint.innerHTML = `<b>Modèle officiel :</b> ${state.priceOfficial.toLocaleString('fr-FR')} po.`;
+  } else {
+    priceHint.textContent = 'Détermine le coût des matières premières.';
+  }
+}
+
+function readDetailsFromDOM() {
+  state.name = document.getElementById('itemName').value;
+  state.price = Math.max(1, parseInt(document.getElementById('itemPrice').value) || 1);
+  state.dcBase = Math.min(50, Math.max(5, parseInt(document.getElementById('itemDC').value) || 20));
+  state.effect = document.getElementById('itemEffect').value;
+  if (state.branch === 'poison') {
+    state.poisonType = document.getElementById('poisonType').value;
+    state.poisonSaveDC = Math.min(40, Math.max(1, parseInt(document.getElementById('poisonSaveDC').value) || 15));
+    state.poisonInitial = document.getElementById('poisonInitial').value;
+    state.poisonSecondary = document.getElementById('poisonSecondary').value;
+  }
+}
+
+// ======================== UI: CRAFTER ========================
+
+function renderCrafterStep() {
+  // Update label depending on branch + mode
+  const label = document.getElementById('craftSkillLabel');
+  if (state.branch === 'poison') {
+    label.textContent = "Degré de maîtrise en Artisanat (fabrication de poison)";
+  } else if (state.improvised) {
+    label.textContent = "Degré de maîtrise en Artisanat (alchimie) ou en Survie";
+  } else {
+    label.textContent = "Degré de maîtrise en Artisanat (alchimie)";
+  }
+  // Poison access field only for poison
+  document.getElementById('poisonAccess-field').style.display = (state.branch === 'poison') ? '' : 'none';
+  // Improv skill field only for improvised
+  document.getElementById('improvSkill-field').style.display = state.improvised ? '' : 'none';
+  // Cadence field hidden in improvised (single attempt only)
+  document.getElementById('cadence-field').style.display = state.improvised ? 'none' : '';
+  // Populate
+  document.getElementById('craftSkill').value = state.craftSkill;
+  document.getElementById('modLab').checked = state.modLab;
+  document.getElementById('modGnome').checked = state.modGnome;
+  document.getElementById('modKitPoison').checked = state.modKitPoison;
+  document.getElementById('modMaster').checked = state.modMaster;
+  document.getElementById('modInferior').checked = state.modInferior;
+  document.querySelector(`input[name="poisonAccess"][value="${state.poisonAccess}"]`).checked = true;
+  document.querySelector(`input[name="improvSkill"][value="${state.improvSkill}"]`).checked = true;
+  document.querySelector(`input[name="acceleratedDC"][value="${state.acceleratedDC}"]`).checked = true;
+  document.querySelector(`input[name="cadence"][value="${state.cadence}"]`).checked = true;
+}
+
+function readCrafterFromDOM() {
+  state.craftSkill = Math.min(40, Math.max(0, parseInt(document.getElementById('craftSkill').value) || 0));
+  state.modLab = document.getElementById('modLab').checked;
+  state.modGnome = document.getElementById('modGnome').checked;
+  state.modKitPoison = document.getElementById('modKitPoison').checked;
+  state.modMaster = document.getElementById('modMaster').checked;
+  state.modInferior = document.getElementById('modInferior').checked;
+  const pa = document.querySelector('input[name="poisonAccess"]:checked');
+  if (pa) state.poisonAccess = pa.value;
+  const is = document.querySelector('input[name="improvSkill"]:checked');
+  if (is) state.improvSkill = is.value;
+  const adc = document.querySelector('input[name="acceleratedDC"]:checked');
+  if (adc) state.acceleratedDC = parseInt(adc.value);
+  const cad = document.querySelector('input[name="cadence"]:checked');
+  if (cad) state.cadence = cad.value;
+}
+
+// ======================== CALCULATIONS ========================
+
+function computeDC() {
+  let dc = state.dcBase;
+  // Poison: DC is set by the crafter as challenge — use base
+  if (state.branch === 'poison') {
+    // For poison, the DC is generally tied to skill mastery, not the item itself.
+    // We use the item DC as set in details (default 15 for common, up to 25+ for rare).
+    dc = state.dcBase;
+  }
+  let breakdown = [{ label: 'DD de base', value: dc }];
+  if (state.improvised) {
+    dc += 5;
+    breakdown.push({ label: 'Mode improvisé', value: 5 });
+    if (state.improvSkill === 'survie') {
+      dc += 5;
+      breakdown.push({ label: 'Compétence Survie (au lieu d\'Artisanat)', value: 5 });
+    }
+  }
+  if (state.acceleratedDC > 0) {
+    dc += state.acceleratedDC;
+    breakdown.push({ label: 'DD accéléré', value: state.acceleratedDC });
+  }
+  // Cap improvised at 25 (before accelerated? No, after — venin nocturne reste hors d'atteinte même avec +20 DD)
+  // Actually the cap is on base+5 (the item complexity), so accelerated DD can go above 25 safely
+  const baseAfterImprov = state.dcBase + (state.improvised ? 5 : 0) + (state.improvised && state.improvSkill === 'survie' ? 5 : 0);
+  return { dc, breakdown, baseAfterImprov };
+}
+
+function computeBonus() {
+  let bonus = state.craftSkill;
+  let breakdown = [{ label: 'Degré de maîtrise', value: state.craftSkill }];
+  if (state.modLab && !state.improvised) { bonus += 2; breakdown.push({ label: "Laboratoire d'alchimie", value: 2 }); }
+  if (state.modGnome) { bonus += 2; breakdown.push({ label: 'Bonus racial gnome', value: 2 }); }
+  const isAntidoteRelated = state.branch === 'poison'
+    || /antidote|antipoison/i.test(state.name || '')
+    || ['antidote', 'antipoison', 'cap_antidote'].includes(state.selectedId);
+  if (state.modKitPoison && isAntidoteRelated) {
+    bonus += 2;
+    breakdown.push({ label: "Trousse de l'empoisonneur", value: 2 });
+  }
+  if (state.modMaster && !state.improvised) { bonus += 2; breakdown.push({ label: 'Outils de maître artisan', value: 2 }); }
+  if (state.modInferior) { bonus -= 2; breakdown.push({ label: 'Outils improvisés / inférieurs', value: -2 }); }
+  return { bonus, breakdown };
+}
+
+function computeCost() {
+  if (state.improvised) return { gp: 0, label: 'Gratuit (ingrédients glanés)', ratio: 0 };
+  if (state.branch === 'poison') {
+    const ratio = state.poisonAccess === 'yes' ? (1/6) : (3/4);
+    const gp = state.price * ratio;
+    const lbl = state.poisonAccess === 'yes' ? '1/6 du prix (source brute)' : '3/4 du prix (sans source)';
+    return { gp, label: lbl, ratio };
+  }
+  return { gp: state.price / 3, label: '1/3 du prix (matières premières)', ratio: 1/3 };
+}
+
+function computeProgression() {
+  // Returns: { avgTest, dc, weeklyProgress, successProb, wasteProb, weeks, days, breakdown }
+  const { dc } = computeDC();
+  const { bonus } = computeBonus();
+  // Average test = 10.5 + bonus (uniform d20 + bonus)
+  const avgTest = 10.5 + bonus;
+  // P(success) = P(d20 + bonus >= dc) = P(d20 >= dc - bonus) = max(0, min(20, 21 - max(1, dc-bonus))) / 20
+  const need = dc - bonus;
+  let succP;
+  if (need <= 1) succP = 1.0;
+  else if (need > 20) succP = 0.0;
+  else succP = (21 - need) / 20;
+  // P(waste) = P(d20 + bonus <= dc - 5)
+  const wasteThreshold = dc - bonus - 5;
+  let wasteP;
+  if (wasteThreshold < 1) wasteP = 0;
+  else if (wasteThreshold >= 20) wasteP = 1.0;
+  else wasteP = wasteThreshold / 20;
+  // Expected weekly progress: sum over success rolls of test * dc / 20
+  // = (Σ k from max(1, need) to 20) (k+bonus) * dc / 20
+  let sumOnSuccess = 0;
+  const kMin = Math.max(1, need);
+  if (kMin <= 20) {
+    for (let k = kMin; k <= 20; k++) sumOnSuccess += (k + bonus) * dc;
+    sumOnSuccess /= 20;
+  }
+  const weeklyProgress = sumOnSuccess; // in pa per week (or po per week if poison)
+  // Price unit: poison uses po; alchemy uses pa
+  let priceUnit, perPeriod;
+  if (state.branch === 'poison') {
+    priceUnit = state.price; // po
+    perPeriod = weeklyProgress; // po per week
+  } else {
+    priceUnit = state.price * 10; // pa
+    perPeriod = weeklyProgress; // pa per week
+  }
+  // For daily cadence: switch to pc (×10 finer)
+  let periods;
+  if (state.cadence === 'day' && state.branch !== 'poison') {
+    const pricePc = state.price * 100;
+    const dailyProgressPc = sumOnSuccess; // test*dc in pc per day (same formula, finer unit)
+    periods = dailyProgressPc > 0 ? pricePc / dailyProgressPc : Infinity;
+  } else {
+    periods = perPeriod > 0 ? priceUnit / perPeriod : Infinity;
+  }
+  return {
+    avgTest, dc, bonus,
+    successProb: succP, wasteProb: wasteP,
+    perPeriod, priceUnit,
+    periods, // in weeks for week cadence; in days for day cadence
+    cadence: state.cadence,
+  };
+}
+
+// ======================== PREVIEW ========================
+
+function updatePreview() {
+  // Read current state from DOM if details/crafter visible
+  const cur = STEPS[currentStepIndex];
+  if (cur === 'details') readDetailsFromDOM();
+  if (cur === 'crafter') readCrafterFromDOM();
+  // Compute
+  const { dc } = computeDC();
+  const { bonus } = computeBonus();
+  const cost = computeCost();
+  const prog = computeProgression();
+  // Display: cost & DC are always known (driven by the item)
+  document.getElementById('pv-cost').textContent = formatGP(cost.gp);
+  document.getElementById('pv-dc').textContent = dc;
+  // Bonus-dependent metrics: only meaningful once the user has configured the crafter
+  const crafterReached = currentStepIndex >= STEPS.indexOf('crafter');
+  if (!crafterReached) {
+    document.getElementById('pv-test').textContent = '—';
+    document.getElementById('pv-success').textContent = '—';
+    document.getElementById('pv-time').textContent = '—';
+    return;
+  }
+  document.getElementById('pv-test').textContent = (bonus >= 0 ? '+' : '') + bonus + ' (ø ' + prog.avgTest.toFixed(1) + ')';
+  document.getElementById('pv-success').textContent = Math.round(prog.successProb * 100) + ' %';
+  if (state.improvised) {
+    document.getElementById('pv-time').textContent = '1 test';
+  } else if (prog.periods === Infinity || prog.successProb === 0) {
+    document.getElementById('pv-time').textContent = '∞';
+  } else {
+    document.getElementById('pv-time').textContent = formatPeriods(prog.periods, prog.cadence);
+  }
+}
+
+// ======================== SUMMARY ========================
+
+function renderSummary() {
+  readDetailsFromDOM();
+  readCrafterFromDOM();
+  const dcInfo = computeDC();
+  const bonusInfo = computeBonus();
+  const cost = computeCost();
+  const prog = computeProgression();
+  const c = document.getElementById('summary-content');
+  const branchLabel = state.branch === 'substance' ? 'Substance alchimique' : state.branch === 'capsule' ? 'Capsule alchimique' : 'Poison';
+  // Header
+  let h = `<div class="summary-card">`;
+  const liteTag = state.isLite ? ' &middot; <span style="background:rgba(46,107,61,0.3);color:#fff;padding:0.1rem 0.4rem;border-radius:3px;font-size:0.8rem;">Allégée</span>' : '';
+  h += `<div class="summary-header"><span>${state.name || '<i>(sans nom)</i>'}</span><span class="sm-tag">${state.improvised ? 'Improvisé' : 'Classique'} &middot; ${branchLabel}${liteTag}</span></div>`;
+  h += `<div class="summary-body">`;
+
+  // Verdict
+  let verdict;
+  if (prog.successProb >= 0.75) verdict = `<div class="verdict ok"><b>Fabrication aisée.</b> ${Math.round(prog.successProb * 100)}% de réussite par test. Risque de gâchis : ${Math.round(prog.wasteProb * 100)}%.</div>`;
+  else if (prog.successProb >= 0.4) verdict = `<div class="verdict risky"><b>Fabrication incertaine.</b> ${Math.round(prog.successProb * 100)}% de réussite par test. Risque de gâchis : ${Math.round(prog.wasteProb * 100)}%.</div>`;
+  else if (prog.successProb > 0) verdict = `<div class="verdict bad"><b>Fabrication très difficile.</b> ${Math.round(prog.successProb * 100)}% de réussite seulement. Risque de gâchis : ${Math.round(prog.wasteProb * 100)}%.</div>`;
+  else verdict = `<div class="verdict bad"><b>Hors d'atteinte.</b> Le DD (${dcInfo.dc}) dépasse le maximum possible avec votre bonus (${bonusInfo.bonus >= 0 ? '+' : ''}${bonusInfo.bonus}). Augmentez votre maîtrise ou réduisez le DD.</div>`;
+  h += verdict;
+
+  // Improvised warning if base+improv DC > 25
+  if (state.improvised && dcInfo.baseAfterImprov > 25) {
+    h += `<div class="verdict bad"><b>DD &gt; 25 :</b> trop complexe pour un bricolage improvisé. Choisissez un objet plus simple ou passez en mode classique.</div>`;
+  }
+
+  // Main figures
+  h += `<div class="summary-section">Difficulté</div>`;
+  h += `<div class="summary-row"><span class="label">DD final</span><span class="value"><b>${dcInfo.dc}</b></span></div>`;
+  h += `<div class="summary-row"><span class="label">Bonus du fabricant</span><span class="value"><b>${bonusInfo.bonus >= 0 ? '+' : ''}${bonusInfo.bonus}</b> (test moyen ø ${prog.avgTest.toFixed(1)})</span></div>`;
+  h += `<div class="summary-row"><span class="label">Probabilité de réussite (par test)</span><span class="value"><b>${Math.round(prog.successProb * 100)} %</b></span></div>`;
+  h += `<div class="summary-row"><span class="label">Risque de gâchis (test raté de 5+)</span><span class="value">${Math.round(prog.wasteProb * 100)} %</span></div>`;
+  // Breakdown
+  if (dcInfo.breakdown.length > 1) {
+    h += `<div class="detail-line"><b>Décomposition du DD :</b> ${dcInfo.breakdown.map(b => `${b.label} ${b.value >= 0 ? '+' : ''}${b.value}`).join(', ')}</div>`;
+  }
+  if (bonusInfo.breakdown.length > 1) {
+    h += `<div class="detail-line"><b>Décomposition du bonus :</b> ${bonusInfo.breakdown.map(b => `${b.label} ${b.value >= 0 ? '+' : ''}${b.value}`).join(', ')}</div>`;
+  }
+
+  // Cost
+  h += `<div class="summary-section">Coûts et temps</div>`;
+  h += `<div class="summary-row"><span class="label">Coût des matières premières</span><span class="value"><b>${formatGP(cost.gp)}</b></span></div>`;
+  h += `<div class="detail-line">${cost.label}</div>`;
+  // Progression
+  if (state.improvised) {
+    // Improvised mode: single attempt, no iterative progression
+    h += `<div class="summary-row"><span class="label">Tentatives nécessaires</span><span class="value"><b>1 test</b> (bricolage one-shot)</span></div>`;
+    h += `<div class="summary-row"><span class="label">Temps de fabrication</span><span class="value"><b>1 à 4 heures</b></span></div>`;
+    h += `<div class="detail-line">Le modèle "test × DD = prix en pa" représente une production patiente sur plusieurs semaines — il ne s'applique pas au bricolage de campagne. Le MJ tranche en un seul test : succès = dose disponible immédiatement, échec = ingrédients perdus, à recommencer.</div>`;
+  } else {
+    const unitWord = state.cadence === 'day' ? 'jour' : 'semaine';
+    if (prog.successProb > 0) {
+      const unitProg = state.branch === 'poison' ? 'po' : (state.cadence === 'day' ? 'pc' : 'pa');
+      h += `<div class="summary-row"><span class="label">Progression par ${unitWord} (espérance)</span><span class="value">${Math.round(prog.perPeriod).toLocaleString('fr-FR')} ${unitProg}</span></div>`;
+      h += `<div class="summary-row"><span class="label">Temps estimé</span><span class="value"><b>${formatPeriods(prog.periods, prog.cadence)}</b></span></div>`;
+      h += `<div class="detail-line">Formule : prix (${state.branch === 'poison' ? state.price + ' po' : (state.cadence === 'day' ? (state.price * 100) + ' pc' : (state.price * 10) + ' pa')}) ÷ progression par ${unitWord}. Conversion : 1 semaine de travail = 7 jours × 8 h = 56 h.</div>`;
+    } else {
+      h += `<div class="summary-row"><span class="label">Temps estimé</span><span class="value"><b>Impossible en l'état</b></span></div>`;
+    }
+  }
+
+  // Object recap
+  h += `<div class="summary-section">L'objet</div>`;
+  h += `<div class="summary-row"><span class="label">Prix de vente</span><span class="value">${state.price.toLocaleString('fr-FR')} po</span></div>`;
+  if (state.branch !== 'poison' && state.weight) h += `<div class="summary-row"><span class="label">Poids</span><span class="value">${(state.weight / 1000).toFixed(state.weight < 1000 ? 2 : 1)} kg</span></div>`;
+  if (state.branch === 'poison') {
+    h += `<div class="summary-row"><span class="label">Type</span><span class="value">${state.poisonType}</span></div>`;
+    h += `<div class="summary-row"><span class="label">DD Vigueur de la victime</span><span class="value">${state.poisonSaveDC}</span></div>`;
+    h += `<div class="summary-row"><span class="label">Effet initial / secondaire</span><span class="value">${state.poisonInitial || '—'} / ${state.poisonSecondary || '—'}</span></div>`;
+  } else {
+    if (state.damage) h += `<div class="summary-row"><span class="label">Dégâts</span><span class="value">${state.improvised ? degradeDice(state.damage) : state.damage} ${state.dtype || ''}${state.improvised ? ' <i>(dégradé)</i>' : ''}</span></div>`;
+    if (state.range) h += `<div class="summary-row"><span class="label">Portée</span><span class="value">${state.range}</span></div>`;
+  }
+  if (state.effect) h += `<div class="summary-row"><span class="label">Effet</span><span class="value" style="max-width:60%;">${state.effect}</span></div>`;
+
+  // Improvised note
+  if (state.improvised) {
+    let imp = `<div class="contenants-info"><b>Mode improvisé :</b> conservation 24 h, dose unique, pas de prérequis "lanceur de sorts".`;
+    if (state.damage) imp += ` Projectile dégradé : <b>${state.damage} → ${degradeDice(state.damage)}</b>.`;
+    if (['elixir', 'topique', 'poudre', 'fumigene'].includes(state.cat)) imp += ` Durée d'effet divisée par 2.`;
+    if (prog.wasteProb > 0) imp += ` Sur échec critique (test raté de 5+), 50% de chance de retour de flamme : 1d4 dégâts du type concerné.`;
+    imp += `</div>`;
+    h += imp;
+  }
+
+  // Capsule: contenant info
+  if (state.branch === 'capsule') {
+    const isOffensive = (CAPSULES.find(c => c.id === state.selectedId) || {}).cat === 'offensive' || state.cat === 'offensive';
+    const cont = CONTENANTS.filter(c => c.type === (isOffensive ? 'offensive' : 'défensive'));
+    let info = `<div class="contenants-info">`;
+    info += `<b>Qu'est-ce qu'une capsule ?</b> Une petite fiole de verre fin, conçue pour être brisée à la demande. C'est <i>elle</i> qui est fabriquée par alchimie (un exemplaire = une dose).<br><br>`;
+    info += `<b>Contenant compatible</b> (à acquérir une seule fois — il sert pour <i>toutes</i> vos capsules de ce type) :<ul style="margin-top:0.3rem;margin-left:1.2rem;">`;
+    cont.forEach(c => { info += `<li><b>${c.name}</b> — ${c.price} po. <i>${c.desc}</i></li>`; });
+    info += `</ul>Sans contenant, l'usage de la capsule est une action simple (au lieu d'une action rapide).`;
+    if (state.improvised) {
+      info += `<br><br><b>En improvisé :</b> coquille d'œuf vide scellée à la cire, capsule de résine séchée, ou même un fruit creux suffisent. Pas besoin d'acheter le contenant standard.`;
+    }
+    if (state.isLite) {
+      const orig = CAPSULES.find(c => c.id === state.selectedId);
+      info += `<br><br><b>Version allégée :</b> la recette d'origine (${orig.name}, DD ${orig.dc}) est hors de portée en bricolage. Le simulateur a appliqué une variante diluée : DD 20, <i>${orig.liteEffect}</i>`;
+    }
+    info += `</div>`;
+    h += info;
+  }
+
+  // Poison disclaimer
+  if (state.branch === 'poison') {
+    h += `<div class="contenants-info"><b>Règle spéciale :</b> Artisanat (fabrication de poison) calcule la progression en <b>po</b> (et non en pa). Le coût des matières premières dépend de l'accès à la source brute (venin, plante). Don <i>Expert du poison</i> (degré 4) : pas de risque d'auto-empoisonnement.</div>`;
+  }
+
+  // Source
+  if (state.src) h += `<div class="detail-line"><b>Source :</b> ${state.src}</div>`;
+
+  // Actions
+  h += `<div class="summary-actions">
+    <button class="btn-action primary" onclick="window.print()">Imprimer / PDF</button>
+    <button class="btn-action" onclick="copySummary()">Copier en texte</button>
+    <button class="btn-action" onclick="resetAll()">Nouveau</button>
+  </div>`;
+  h += `</div></div>`;
+  c.innerHTML = h;
+}
+
+function copySummary() {
+  readDetailsFromDOM();
+  readCrafterFromDOM();
+  const dcInfo = computeDC();
+  const bonusInfo = computeBonus();
+  const cost = computeCost();
+  const prog = computeProgression();
+  const branchLabel = state.branch === 'substance' ? 'Substance alchimique' : state.branch === 'capsule' ? 'Capsule alchimique' : 'Poison';
+  let t = `=== ${state.name || '(sans nom)'} ===\n`;
+  t += `Mode : ${state.improvised ? 'Improvisé' : 'Classique'} | Branche : ${branchLabel}\n\n`;
+  t += `DD final : ${dcInfo.dc} (${dcInfo.breakdown.map(b => `${b.label} ${b.value >= 0 ? '+' : ''}${b.value}`).join(', ')})\n`;
+  t += `Bonus fabricant : ${bonusInfo.bonus >= 0 ? '+' : ''}${bonusInfo.bonus} (${bonusInfo.breakdown.map(b => `${b.label} ${b.value >= 0 ? '+' : ''}${b.value}`).join(', ')})\n`;
+  t += `Test moyen : ${prog.avgTest.toFixed(1)} | Réussite : ${Math.round(prog.successProb * 100)}% | Gâchis : ${Math.round(prog.wasteProb * 100)}%\n\n`;
+  t += `Matières premières : ${formatGP(cost.gp)} (${cost.label})\n`;
+  if (state.improvised) {
+    t += `Temps : 1 tentative (1 à 4 h) — bricolage one-shot\n`;
+  } else if (prog.successProb > 0) {
+    t += `Temps estimé : ${formatPeriods(prog.periods, prog.cadence)}\n`;
+  }
+  t += `\nPrix de vente : ${state.price} po\n`;
+  if (state.branch === 'poison') t += `Type : ${state.poisonType} | DD Vig : ${state.poisonSaveDC} | ${state.poisonInitial || '—'} / ${state.poisonSecondary || '—'}\n`;
+  else { if (state.damage) t += `Dégâts : ${state.improvised ? degradeDice(state.damage) : state.damage} ${state.dtype || ''}\n`; }
+  if (state.effect) t += `Effet : ${state.effect}\n`;
+  if (state.src) t += `Source : ${state.src}\n`;
+  navigator.clipboard.writeText(t).then(() => alert('Récapitulatif copié dans le presse-papier.'));
+}
+
+function resetAll() {
+  state = getDefaultState();
+  selectMode('standard');
+  selectBranch('substance');
+  showStep(0);
+}
+
+// ======================== INIT ========================
+
+document.addEventListener('DOMContentLoaded', () => {
+  // Mode cards
+  document.querySelectorAll('.mode-card[data-mode]').forEach(card => {
+    card.addEventListener('click', () => selectMode(card.dataset.mode));
+  });
+  // Branch cards
+  document.querySelectorAll('.mode-card[data-branch]').forEach(card => {
+    card.addEventListener('click', () => selectBranch(card.dataset.branch));
+  });
+  // Navigation buttons
+  document.getElementById('btn-next').addEventListener('click', () => {
+    // Validate before leaving certain steps
+    const cur = STEPS[currentStepIndex];
+    if (cur === 'catalog') {
+      if (!state.selectedId && !state.isCustom) {
+        alert('Sélectionnez un objet ou choisissez "Personnalisé".');
+        return;
+      }
+    }
+    if (cur === 'details') {
+      readDetailsFromDOM();
+      if (!state.name) {
+        if (!confirm("L'objet n'a pas de nom. Continuer quand même ?")) return;
+      }
+    }
+    if (cur === 'crafter') readCrafterFromDOM();
+    nextStep();
+  });
+  document.getElementById('btn-prev').addEventListener('click', prevStep);
+  // Catalog search
+  const searchEl = document.getElementById('catalog-search');
+  if (searchEl) {
+    searchEl.addEventListener('input', () => { searchQuery = searchEl.value; renderCatalog(); });
+  }
+  // Live updates on details/crafter fields
+  ['itemName', 'itemPrice', 'itemDC', 'itemEffect', 'poisonType', 'poisonSaveDC', 'poisonInitial', 'poisonSecondary',
+    'craftSkill', 'modLab', 'modGnome', 'modKitPoison', 'modMaster', 'modInferior'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      const handler = () => {
+        if (currentStepIndex === 3) { readDetailsFromDOM(); updateOfficialHints(); }
+        if (currentStepIndex === 4) readCrafterFromDOM();
+        updatePreview();
+        renderWarningBanner();
+      };
+      el.addEventListener('input', handler);
+      el.addEventListener('change', handler);
+    }
+  });
+  ['poisonAccess', 'improvSkill', 'acceleratedDC', 'cadence'].forEach(name => {
+    document.querySelectorAll(`input[name="${name}"]`).forEach(r => {
+      r.addEventListener('change', () => { readCrafterFromDOM(); updatePreview(); renderWarningBanner(); });
+    });
+  });
+  // Initial render
+  showStep(0);
+  selectMode('standard');
+  selectBranch('substance');
+});
+</script>
+</body>
+</html>
